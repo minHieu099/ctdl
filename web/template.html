@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splay Tree Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: lab instrument for a data-structures study, precise and calm
+   IDEA a measuring bench: two trees receive the same request stream, readouts show the cost
+   PICTURE two live trees side by side, the search path lit in orange as nodes rotate
+   COLOUR aluminium ground, black ink, orange pointer for the accessed path / proposed variant
+   TYPE Geist 700 for titles and readouts, Geist 400 for text
+   LAYOUT title + controls strip, then two tree panels (stacked under 760px), then results bands */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f7f7f8,#1d1f22);--ink:light-dark(#111214,#ececee);--mute:light-dark(#5d6168,#9a9ea6);--line:light-dark(#c9ccd1,#33363b);--acc:#ff4f00;--acc2:light-dark(#111214,#ececee);--node:light-dark(#ffffff,#26292d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3vw,44px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px;font-weight:700;text-wrap:balance}
+p{margin:0 0 12px;max-width:70ch}
+.lead{color:var(--mute);font-size:17px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin:18px 0 14px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.ctl label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+.ctl .grp{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--node);cursor:pointer;font-weight:500}
+button:hover{border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+select,input[type=number]{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--node)}
+input[type=number]{width:5.5em}
+input[type=range]{accent-color:var(--acc);width:150px;min-height:44px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 14px 8px}
+.pan.a{border-top:3px solid var(--acc)}
+.ph{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.ph b{font-size:18px}
+.read{display:flex;gap:18px;flex-wrap:wrap}
+.read div{display:flex;flex-direction:column}
+.read span{font-size:13px;color:var(--mute)}
+.read strong{font-size:26px;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+.fig{position:relative;min-height:330px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:14px;color:var(--mute);min-height:1.6em;margin:4px 0 0}
+.cap b{color:var(--acc)}
+.hot{font-size:14px;color:var(--mute);margin:0}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:14px;margin:18px 0}
+.kpi div{border-top:2px solid var(--ink);padding-top:8px}
+.kpi strong{display:block;font-size:clamp(28px,3.4vw,40px);line-height:1.05;white-space:nowrap}
+.kpi div.ac{border-color:var(--acc)}.kpi div.ac strong{color:var(--acc)}
+.kpi span{font-size:14px;color:var(--mute)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}
+.tabs button{min-height:36px;font-size:14px}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.chart .fig{min-height:380px}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin-top:14px}
+svg text{font-family:Geist,system-ui,sans-serif;font-size:13px;fill:var(--ink)}
+svg .m{fill:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--mute)}
+td.best{color:var(--acc);font-weight:700}
+.note{font-size:14px;color:var(--mute)}
+ul{padding-left:1.2em;margin:0 0 12px}li{margin-bottom:6px;max-width:75ch}
+@media(max-width:900px){.duo{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.fig{min-height:280px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.read strong{font-size:22px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1>Cây Splay dưới tải của một web proxy</h1>
+<p class="lead">Hai cây nhận cùng một luồng request có phân phối Zipf. Bên trái là cây tự điều chỉnh, bên phải là cây AVL. Dải màu cam là đường tìm kiếm: hãy xem các trang "hot" dần dồn về gốc.</p>
+<div class="ctl">
+  <label for="va">Cây bên trái
+    <select id="va">
+      <option value="splay">Splay chuẩn</option>
+      <option value="hybrid">HybridSplay (đề xuất)</option>
+      <option value="cond">CondSplay (đề xuất)</option>
+      <option value="rand">RandSplay p=0,1</option>
+    </select></label>
+  <label for="alpha">Độ lệch Zipf α = <span id="av">1.0</span>
+    <input id="alpha" type="range" min="0" max="1.6" step="0.1" value="1.0"></label>
+  <div class="grp">
+    <button id="one" class="pri">Gửi 1 request</button>
+    <button id="run">Chạy tự động</button>
+    <button id="burst">Gửi 200 request</button>
+    <button id="hotb">Đổi trang hot</button>
+    <button id="reset">Đặt lại</button>
+  </div>
+  <div class="grp">
+    <label for="key">Khóa (1–31)<input id="key" type="number" min="1" max="31" value="1"></label>
+    <button id="find">Tìm từng bước</button>
+  </div>
+</div>
+<p class="hot" id="hot"></p>
+<div class="duo">
+  <div class="pan a" id="pa"></div>
+  <div class="pan" id="pb"></div>
+</div>
+<p class="note">31 khóa đại diện cho 31 URL. "So sánh" là số nút đi qua khi tìm kiếm; "quay" là số phép quay để tái cấu trúc cây. Nút HybridSplay/CondSplay dùng ngưỡng độ sâu 1,5·log₂(n+1) ≈ 7,5 khi n = 31.</p>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+<h2 id="rh">Kết quả thực nghiệm</h2>
+<p class="lead" id="rlead"></p>
+<div class="kpi" id="kpi"></div>
+<div class="chart">
+  <div class="ph"><b id="c1t">E1 · Chi phí theo độ lệch truy cập (n = 10.000, 200.000 request)</b></div>
+  <div class="tabs" id="t1">
+    <button data-m="cmp" class="on">So sánh / request</button>
+    <button data-m="rot">Phép quay / request</button>
+    <button data-m="ns">Thời gian (ns, CPython)</button>
+  </div>
+  <div class="fig"><svg id="c1"></svg></div>
+  <p class="note">Vùng xanh: khoảng α đo được trên trace proxy thật (Breslau và cộng sự, 1999). Đường gạch chấm đen: entropy H, cận dưới lý thuyết của số so sánh.</p>
+</div>
+<div class="two">
+  <div class="chart">
+    <div class="ph"><b>E3 · Đánh đổi so sánh và phép quay</b></div>
+    <div class="tabs" id="t3"><button data-a="0.8" class="on">α = 0,8</button><button data-a="1.2">α = 1,2</button></div>
+    <div class="fig"><svg id="c3"></svg></div>
+    <p class="note">Mỗi điểm là một cấu hình tham số. Càng gần góc dưới-trái càng tốt.</p>
+  </div>
+  <div class="chart">
+    <div class="ph"><b>E2 · Các kịch bản tải (so sánh / request)</b></div>
+    <div class="scroll"><table id="t2"></table></div>
+    <p class="note">Giá trị tốt nhất mỗi dòng được tô cam. Chiều cao cuối (h) của cây Splay khi quét tuần tự cho thấy rủi ro suy biến.</p>
+    <div class="scroll"><table id="th"></table></div>
+  </div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Kết luận</h2>
+<ul id="concl"></ul>
+<p class="note" id="meta"></p>
+</div></section>
+
+<script>
+{
+const D = /*DATA*/null;
+const N = 31;
+const LBL = {splay:'Splay chuẩn', avl:'AVL', rb:'Đỏ-đen (LLRB)', 'rand:0.1':'RandSplay p=0,1', 'cond:1.5':'CondSplay c=1,5', 'hybrid:1.5:0.05':'HybridSplay c=1,5 p=0,05'};
+const COL = {splay:'var(--acc2)', avl:'#8e939a', rb:'#8e939a', 'rand:0.1':'#c2a68f', 'cond:1.5':'#7c8796', 'hybrid:1.5:0.05':'var(--acc)'};
+const DASH = {avl:'6 4', rb:'2 3'};
+const fmt = (v, d=2) => v.toLocaleString('vi-VN', {minimumFractionDigits:d, maximumFractionDigits:d});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------------- cây ----------------
+class Nd { constructor(k){ this.k=k; this.l=null; this.r=null; this.p=null; this.h=1; } }
+class SplayT {
+  constructor(policy, name){ this.root=null; this.n=0; this.policy=policy; this.name=name; this.reset(); }
+  reset(){ this.cmp=0; this.rot=0; this.ops=0; }
+  rotate(x){ const p=x.p, g=p.p;
+    if (p.l===x){ p.l=x.r; if(x.r) x.r.p=p; x.r=p; } else { p.r=x.l; if(x.l) x.l.p=p; x.l=p; }
+    p.p=x; x.p=g; if(!g) this.root=x; else if(g.l===p) g.l=x; else g.r=x; this.rot++; }
+  splay(x, steps){ while(x.p){ const p=x.p, g=p.p; let kind;
+      if(!g){ this.rotate(x); kind='zig'; }
+      else if((g.l===p)===(p.l===x)){ this.rotate(p); this.rotate(x); kind='zig-zig'; }
+      else { this.rotate(x); this.rotate(x); kind='zig-zag'; }
+      if(steps) steps.push({kind, key:x.k, snap:layout(this.root)}); } }
+  search(k, steps){ let x=this.root, last=null; const path=[];
+    while(x){ path.push(x.k); if(k===x.k) break; last=x; x = k<x.k ? x.l : x.r; }
+    this.cmp+=path.length; this.ops++; const t=x||last; let did=false;
+    if(t && t!==this.root && this.policy(path.length, this.n)){ this.splay(t, steps); did=true; }
+    return {path, splayed:did}; }
+  insert(k){ if(!this.root){ this.root=new Nd(k); this.n=1; return; }
+    let x=this.root, d=0;
+    for(;;){ d++; if(k===x.k) return;
+      if(k<x.k){ if(!x.l){ x.l=new Nd(k); x.l.p=x; x=x.l; break; } x=x.l; }
+      else { if(!x.r){ x.r=new Nd(k); x.r.p=x; x=x.r; break; } x=x.r; } }
+    this.n++; if(this.policy(d+1, this.n)) this.splay(x, null); }
+}
+class AVLT {
+  constructor(){ this.root=null; this.n=0; this.name='AVL'; this.reset(); }
+  reset(){ this.cmp=0; this.rot=0; this.ops=0; }
+  hh(n){ return n ? n.h : 0; }
+  up(n){ n.h = 1 + Math.max(this.hh(n.l), this.hh(n.r)); }
+  rr(y){ const x=y.l; y.l=x.r; x.r=y; this.up(y); this.up(x); this.rot++; return x; }
+  rl(x){ const y=x.r; x.r=y.l; y.l=x; this.up(x); this.up(y); this.rot++; return y; }
+  bal(n){ this.up(n); const b=this.hh(n.l)-this.hh(n.r);
+    if(b>1){ if(this.hh(n.l.l)<this.hh(n.l.r)) n.l=this.rl(n.l); return this.rr(n); }
+    if(b<-1){ if(this.hh(n.r.r)<this.hh(n.r.l)) n.r=this.rr(n.r); return this.rl(n); }
+    return n; }
+  ins(n,k){ if(!n){ this.n++; return new Nd(k); } if(k<n.k) n.l=this.ins(n.l,k); else if(k>n.k) n.r=this.ins(n.r,k); else return n; return this.bal(n); }
+  insert(k){ this.root=this.ins(this.root,k); }
+  search(k){ let x=this.root; const path=[]; while(x){ path.push(x.k); if(k===x.k) break; x = k<x.k ? x.l : x.r; }
+    this.cmp+=path.length; this.ops++; return {path, splayed:false}; }
+}
+function layout(root){ const pos=new Map(), edges=[]; let i=0, maxD=0;
+  (function walk(n,d){ if(!n) return; walk(n.l,d+1); pos.set(n.k,{x:i++, d}); if(d>maxD) maxD=d;
+    if(n.l) edges.push([n.k,n.l.k]); if(n.r) edges.push([n.k,n.r.k]); walk(n.r,d+1); })(root,0);
+  return {pos, edges, maxD, count:i}; }
+
+// ---------------- luồng request Zipf ----------------
+let rng = 12345; const rnd = () => (rng = rng*16807 % 2147483647) / 2147483647;
+let perm = [], cum = [];
+function shuffleHot(){ perm = Array.from({length:N}, (_,i)=>i+1);
+  for(let i=N-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [perm[i],perm[j]]=[perm[j],perm[i]]; } }
+function setAlpha(a){ let s=0; cum = Array.from({length:N}, (_,r)=> s += 1/Math.pow(r+1, a)); }
+function pick(){ const u=rnd()*cum[N-1]; let r=0; while(cum[r]<u) r++; return perm[r]; }
+
+const POL = { splay:()=>true,
+  hybrid:(d,n)=> d > 1.5*Math.log2(n+1) || rnd() < 0.05,
+  cond:(d,n)=> d > 1.5*Math.log2(n+1),
+  rand:()=> rnd() < 0.1 };
+
+// ---------------- panel vẽ cây ----------------
+function Panel(el, isA){
+  el.innerHTML = `<div class="ph"><b></b><div class="read"><div><span>So sánh TB</span><strong class="rc">–</strong></div><div><span>Phép quay TB</span><strong class="rr">–</strong></div><div><span>Request</span><strong class="ro">0</strong></div></div></div><div class="fig"><svg></svg></div><p class="cap"></p>`;
+  const P = {el, isA, svg:el.querySelector('svg'), title:el.querySelector('b'), cap:el.querySelector('.cap'),
+    cur:null, from:null, to:null, t0:0, queue:[], hl:[], target:null};
+  P.set = (tree) => { P.tree=tree; P.title.textContent = tree.name; P.cur = layout(tree.root); P.from=null; P.queue=[]; P.hl=[]; P.target=null; P.cap.textContent=''; P.stats(); draw(P); };
+  P.stats = () => { const t=P.tree; el.querySelector('.rc').textContent = t.ops ? fmt(t.cmp/t.ops) : '–';
+    el.querySelector('.rr').textContent = t.ops ? fmt(t.rot/t.ops) : '–'; el.querySelector('.ro').textContent = t.ops.toLocaleString('vi-VN'); };
+  new ResizeObserver(() => draw(P)).observe(P.svg);
+  return P;
+}
+function lerp(a,b,t){ return a+(b-a)*t; }
+function draw(P, t=1){
+  const s=P.svg, W=s.clientWidth, H=s.clientHeight; if(!W||!P.cur) return;
+  const L = P.cur, F = P.from && t<1 ? P.from : null;
+  const cnt = Math.max(L.count,1), md = Math.max(L.maxD, F?F.maxD:0, 4);
+  const r = Math.max(8, Math.min(14, W/(cnt*2.1)));
+  const X = p => 10 + r + (p.x/(cnt-1||1))*(W-20-2*r);
+  const Y = p => 14 + r + (p.d/md)*(H-28-2*r);
+  const pt = k => { const b=L.pos.get(k); if(!F) return [X(b),Y(b)]; const a=F.pos.get(k)||b; return [lerp(X(a),X(b),t), lerp(Y(a),Y(b),t)]; };
+  const on = new Set(P.hl);
+  let h = '';
+  for(const [a,b] of L.edges){ const [x1,y1]=pt(a), [x2,y2]=pt(b); const hot = on.has(a)&&on.has(b);
+    h += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${hot?'var(--acc)':'var(--line)'}" stroke-width="${hot?3:1.5}"/>`; }
+  for(const k of L.pos.keys()){ const [x,y]=pt(k); const tg = k===P.target, hot = on.has(k);
+    h += `<g><circle cx="${x}" cy="${y}" r="${r}" fill="${tg?'var(--acc)':'var(--node)'}" stroke="${hot?'var(--acc)':'var(--mute)'}" stroke-width="${hot?2.5:1}"/>`
+       + (r>=8 ? `<text x="${x}" y="${y+3.5}" text-anchor="middle" style="font-size:${r>=12?12:r>=10?10:9}px;fill:${tg?'#fff':'var(--ink)'};font-weight:500">${k}</text>`
+               : (hot||tg) ? `<text x="${x}" y="${y-r-4}" text-anchor="middle" style="font-size:11px;fill:var(--acc);font-weight:700">${k}</text>` : '') + '</g>'; }
+  h += `<text x="${W-8}" y="${H-6}" text-anchor="end" class="m">độ sâu tối đa ${L.maxD+1}</text>`;
+  s.innerHTML = h;
+}
+function animate(P, snaps, dur){
+  P.queue.push(...snaps); if(P.busy) return; P.busy=true;
+  const next = () => { if(!P.queue.length){ P.busy=false; return; }
+    const s = P.queue.shift(); P.from=P.cur; P.cur=s.snap; if(s.cap!==undefined) P.cap.innerHTML=s.cap;
+    const t0 = performance.now(), d = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : dur;
+    const f = now => { const t = d ? Math.min(1,(now-t0)/d) : 1; draw(P,t); if(t<1) requestAnimationFrame(f); else { P.from=null; next(); } };
+    requestAnimationFrame(f); };
+  next();
+}
+
+// ---------------- điều khiển ----------------
+const pa = Panel(document.getElementById('pa'), true), pb = Panel(document.getElementById('pb'), false);
+const $ = id => document.getElementById(id);
+function build(){
+  const v = $('va').value, nm = $('va').selectedOptions[0].textContent;
+  const A = new SplayT(POL[v], nm), B = new AVLT();
+  const keys = Array.from({length:N}, (_,i)=>i+1); for(let i=N-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [keys[i],keys[j]]=[keys[j],keys[i]]; }
+  for(const k of keys){ A.insert(k); B.insert(k); } A.reset(); B.reset();
+  pa.set(A); pb.set(B); showHot();
+}
+function showHot(){ $('hot').textContent = 'Trang hot nhất hiện tại (khóa): ' + perm.slice(0,6).join(', ') + ' …'; }
+function request(k, stepwise, quiet){
+  for(const P of [pa,pb]){
+    const steps = stepwise && P.isA ? [] : null;
+    const before = layout(P.tree.root);
+    const res = P.tree.search(k, steps);
+    P.hl = res.path; P.target = k;
+    const capA = `Tìm <b>${k}</b>: đi qua ${res.path.length} nút` + (res.splayed ? ', splay lên gốc' : (P.isA ? ', không splay (nút đủ nông hoặc không trúng xác suất)' : ''));
+    if(quiet){ P.cur = layout(P.tree.root); P.hl=[]; P.target=null; continue; }
+    if(steps && steps.length){
+      if(!P.busy){ P.cur = before; draw(P); }
+      animate(P, steps.map((s,i)=>({snap:s.snap, cap:`Bước ${i+1}/${steps.length}: <b>${s.kind}</b> tại nút ${s.key}`})).concat([{snap:layout(P.tree.root), cap:capA}]), 650);
+    } else { if(!P.busy) P.cur = before; animate(P, [{snap:layout(P.tree.root), cap:capA}], 380); }
+    P.stats();
+  }
+}
+let timer = null;
+$('one').onclick = () => request(pick(), false);
+$('find').onclick = () => { const k = Math.max(1, Math.min(N, Math.round(+$('key').value || 1))); $('key').value = k; request(k, true); };
+$('burst').onclick = () => { for(let i=0;i<200;i++) request(pick(), false, true); for(const P of [pa,pb]){ P.stats(); P.cap.textContent='Đã gửi thêm 200 request Zipf.'; draw(P); } };
+$('run').onclick = () => { if(timer){ clearInterval(timer); timer=null; $('run').textContent='Chạy tự động'; $('run').classList.remove('on'); }
+  else { timer = setInterval(() => request(pick(), false), 520); $('run').textContent='Dừng'; $('run').classList.add('on'); } };
+$('hotb').onclick = () => { shuffleHot(); showHot(); for(const P of [pa,pb]) P.cap.textContent='Tập trang hot đã thay đổi (mô phỏng tin nóng).'; };
+$('reset').onclick = () => { rng = 12345; shuffleHot(); build(); };
+$('va').onchange = () => build();
+$('alpha').oninput = e => { $('av').textContent = (+e.target.value).toFixed(1); setAlpha(+e.target.value); };
+setAlpha(1.0); shuffleHot(); build();
+for(let i=0;i<60;i++) request(pick(), false, true); pa.stats(); pb.stats(); draw(pa); draw(pb);
+pa.cap.textContent = pb.cap.textContent = 'Đã chạy sẵn 60 request. Bấm "Tìm từng bước" để xem zig / zig-zig / zig-zag.';
+
+// ---------------- kết quả thực nghiệm ----------------
+const R = D.rows, E = (e, f) => R.filter(r => r.exp===e && (!f || f(r)));
+const get = (e, spec, f) => E(e, r => r.spec===spec && (!f || f(r)))[0];
+const a08 = r => r.alpha===0.8;
+const hy = get('E1','hybrid:1.5:0.05',a08), sp = get('E1','splay',a08);
+const redRot = 1 - hy.rot/sp.rot, speed = sp.ns/hy.ns;
+$('rlead').textContent = `Cây splay chuẩn chỉ dùng ít phép so sánh hơn AVL khi độ lệch α vượt ${fmt(D.cross.splay)}, cao hơn khoảng α của lưu lượng web thật (0,64–0,83). Biến thể HybridSplay đạt điểm giao sớm hơn (α > ${fmt(D.cross['hybrid:1.5:0.05'])}) và cắt ${Math.round(redRot*100)}% số phép quay.`;
+const kp = [
+  [fmt(D.cross.splay), 'α tại đó Splay bắt đầu ít so sánh hơn AVL', false],
+  [fmt(D.cross['hybrid:1.5:0.05']), 'α tại đó HybridSplay bắt đầu ít so sánh hơn AVL', true],
+  ['−' + Math.round(redRot*100) + '%', 'phép quay của HybridSplay so với Splay (α = 0,8)', true],
+  [fmt(speed,1) + '×', 'HybridSplay nhanh hơn Splay chuẩn (α = 0,8, CPython)', false]];
+$('kpi').innerHTML = kp.map(([v,t,ac]) => `<div class="${ac?'ac':''}"><strong>${esc(v)}</strong><span>${esc(t)}</span></div>`).join('');
+
+const ORDER = ['avl','rb','splay','rand:0.1','cond:1.5','hybrid:1.5:0.05'];
+const MET = {cmp:'So sánh / request', rot:'Phép quay / request', ns:'ns / request'};
+let m1 = 'cmp', a3 = 0.8;
+const s1 = $('c1'), s3 = $('c3');
+function ticks(lo, hi, n){ const st = Math.pow(10, Math.floor(Math.log10((hi-lo)/n))); const c = [1,2,5,10].map(x=>x*st).find(x => (hi-lo)/x <= n) || st*10;
+  const out=[]; for(let v=Math.ceil(lo/c)*c; v<=hi+1e-9; v+=c) out.push(+v.toFixed(6)); return out; }
+function drawC1(){
+  const W=s1.clientWidth, H=s1.clientHeight; if(!W) return; const sm = W<520;
+  const ml=sm?38:52, mr=sm?10:170, mt=14, mb=40;
+  const ser = ORDER.map(sp => ({sp, pts:E('E1', r=>r.spec===sp).sort((a,b)=>a.alpha-b.alpha)}));
+  const ent = ser[0].pts.map(r => ({alpha:r.alpha, v:r.entropy}));
+  let ys = ser.flatMap(s => s.pts.map(r => r[m1])); if(m1==='cmp') ys = ys.concat(ent.map(e=>e.v));
+  const yMax = Math.max(...ys)*1.05, yMin = m1==='cmp' ? Math.min(...ys)*0.9 : 0;
+  const X = a => ml + a/1.6*(W-ml-mr), Y = v => mt + (1-(v-yMin)/(yMax-yMin))*(H-mt-mb);
+  let h = `<rect x="${X(0.64)}" y="${mt}" width="${X(0.83)-X(0.64)}" height="${H-mt-mb}" fill="#2e9e5b" opacity=".12"/>`;
+  h += `<text x="${(X(0.64)+X(0.83))/2}" y="${mt+14}" text-anchor="middle" class="m" style="font-size:12px">web thật</text>`;
+  for(const v of ticks(yMin, yMax, 5)){ h += `<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end" class="m">${v.toLocaleString('vi-VN')}</text>`; }
+  for(const a of [0,0.4,0.8,1.2,1.6]) h += `<text x="${X(a)}" y="${H-mb+18}" text-anchor="middle" class="m">${a.toLocaleString('vi-VN')}</text>`;
+  h += `<text x="${(ml+W-mr)/2}" y="${H-4}" text-anchor="middle" class="m">Độ lệch Zipf α</text>`;
+  if(m1==='cmp'){ const c=D.cross.splay; h += `<line x1="${X(c)}" x2="${X(c)}" y1="${mt}" y2="${H-mb}" stroke="var(--acc2)" stroke-dasharray="3 3" opacity=".6"/><text x="${X(c)+5}" y="${H-mb-8}" class="m" style="font-size:12px">α = ${fmt(c)}</text>`;
+    h += `<polyline fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="1 4" stroke-linecap="round" points="${ent.map(e=>X(e.alpha)+','+Y(e.v)).join(' ')}"/>`;
+    if(!sm) h += `<text x="${X(1.6)+8}" y="${Y(ent.at(-1).v)+4}" class="m">Entropy H</text>`; }
+  const ends = [];
+  for(const s of ser){ const w = s.sp.startsWith('hybrid') ? 3.2 : s.sp==='splay' ? 2 : 1.6;
+    h += `<polyline fill="none" stroke="${COL[s.sp]}" stroke-width="${w}" ${DASH[s.sp]?`stroke-dasharray="${DASH[s.sp]}"`:''} points="${s.pts.map(r=>X(r.alpha)+','+Y(r[m1])).join(' ')}"/>`;
+    for(const r of s.pts) h += `<circle cx="${X(r.alpha)}" cy="${Y(r[m1])}" r="${w>2?3.5:2.5}" fill="${COL[s.sp]}"><title>${esc(LBL[s.sp])} · α=${r.alpha}: ${fmt(r[m1], m1==='ns'?0:2)}</title></circle>`;
+    ends.push({sp:s.sp, y:Y(s.pts.at(-1)[m1])}); }
+  if(!sm){ ends.sort((a,b)=>a.y-b.y); let last=-1e9; for(const e of ends){ e.ly=Math.max(e.y, last+16); last=e.ly; }
+    let lim = H-mb+6; for(let i=ends.length-1;i>=0;i--){ ends[i].ly=Math.min(ends[i].ly, lim); lim=ends[i].ly-16; }
+    for(const e of ends) h += `<text x="${X(1.6)+8}" y="${e.ly+4}" style="fill:${COL[e.sp]};font-weight:${e.sp.startsWith('hybrid')?700:400}">${esc(LBL[e.sp])}</text>`; }
+  else h += ORDER.map((sp,i)=>`<text x="${ml+ (i%2)*((W-ml)/2)}" y="${mt+30+Math.floor(i/2)*15}" style="font-size:11px;fill:${COL[sp]}">● ${esc(LBL[sp])}</text>`).join('');
+  s1.innerHTML = h;
+}
+function drawC3(){
+  const W=s3.clientWidth, H=s3.clientHeight; if(!W) return;
+  const ml=46, mr=14, mt=14, mb=40;
+  const pts = E('E3', r=>r.alpha===a3), avl = get('E1','avl', r=>r.alpha===a3);
+  const xMax = Math.max(...pts.map(p=>p.rot))*1.08, yv = pts.map(p=>p.cmp).concat([avl.cmp]);
+  const yMin = Math.min(...yv)*0.97, yMax = Math.max(...yv)*1.02;
+  const X = v => ml + v/xMax*(W-ml-mr), Y = v => mt + (1-(v-yMin)/(yMax-yMin))*(H-mt-mb);
+  let h = '';
+  for(const v of ticks(yMin,yMax,5)) h += `<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-6}" y="${Y(v)+4}" text-anchor="end" class="m">${v.toLocaleString('vi-VN')}</text>`;
+  for(const v of ticks(0,xMax,5)) h += `<text x="${X(v)}" y="${H-mb+18}" text-anchor="middle" class="m">${v.toLocaleString('vi-VN')}</text>`;
+  h += `<text x="${(ml+W-mr)/2}" y="${H-4}" text-anchor="middle" class="m">Phép quay / request</text>`;
+  h += `<line x1="${ml}" x2="${W-mr}" y1="${Y(avl.cmp)}" y2="${Y(avl.cmp)}" stroke="#8e939a" stroke-dasharray="6 4"/><text x="${W-mr}" y="${Y(avl.cmp)-6}" text-anchor="end" class="m">AVL (0 phép quay)</text>`;
+  const fam = sp => sp.split(':')[0];
+  const FC = {splay:'var(--acc2)', cond:'#7c8796', rand:'#c2a68f', hybrid:'var(--acc)'};
+  const FN = {splay:'Splay', cond:'CondSplay', rand:'RandSplay', hybrid:'HybridSplay'};
+  for(const p of pts){ const f = fam(p.spec), best = p.spec==='hybrid:1.5:0.05';
+    h += `<circle cx="${X(p.rot)}" cy="${Y(p.cmp)}" r="${best?7:5}" fill="${FC[f]}" stroke="var(--panel)" stroke-width="1.5"><title>${esc(FN[f]+' '+p.spec.split(':').slice(1).join(', '))}: ${fmt(p.cmp)} so sánh, ${fmt(p.rot)} quay</title></circle>`;
+    if(best) h += `<text x="${X(p.rot)+10}" y="${Y(p.cmp)+16}" style="fill:var(--acc);font-weight:700">Hybrid c=1,5 p=0,05</text>`;
+    if(f==='splay') h += `<text x="${X(p.rot)-8}" y="${Y(p.cmp)-10}" text-anchor="end">Splay chuẩn</text>`; }
+  h += Object.keys(FN).map((f,i)=>`<g transform="translate(${ml+10+i*Math.min(110,(W-ml)/4)},${mt+8})"><circle r="5" fill="${FC[f]}"/><text x="9" y="4" style="font-size:12px">${FN[f]}</text></g>`).join('');
+  s3.innerHTML = h;
+}
+new ResizeObserver(drawC1).observe(s1); new ResizeObserver(drawC3).observe(s3);
+$('t1').onclick = e => { const b=e.target.closest('button'); if(!b) return; m1=b.dataset.m; for(const x of $('t1').children) x.classList.toggle('on', x===b); drawC1(); };
+$('t3').onclick = e => { const b=e.target.closest('button'); if(!b) return; a3=+b.dataset.a; for(const x of $('t3').children) x.classList.toggle('on', x===b); drawC3(); };
+
+const WL = ['Đều (uniform)','Zipf 0.8','Web proxy mô phỏng','Xu hướng thay đổi','Quét tuần tự'];
+const SH = {avl:'AVL', rb:'Đỏ-đen', splay:'Splay', 'rand:0.1':'Rand', 'cond:1.5':'Cond', 'hybrid:1.5:0.05':'Hybrid'};
+let t2 = `<tr><th>Kịch bản</th>${ORDER.map(s=>`<th>${SH[s]}</th>`).join('')}</tr>`;
+for(const w of WL){ const vals = ORDER.map(s => get('E2', s, r=>r.wl===w).cmp), mn = Math.min(...vals);
+  t2 += `<tr><td>${esc(w)}</td>${vals.map(v=>`<td class="${v===mn?'best':''}">${fmt(v)}</td>`).join('')}</tr>`; }
+$('t2').innerHTML = t2;
+const sq = w => ORDER.map(s => get('E2', s, r=>r.wl===w).height_end);
+$('th').innerHTML = `<tr><th>Chiều cao cuối, quét tuần tự</th>${ORDER.map(s=>`<th>${SH[s]}</th>`).join('')}</tr><tr><td>h (n = 10.000)</td>${sq('Quét tuần tự').map(v=>`<td>${Math.round(v).toLocaleString('vi-VN')}</td>`).join('')}</tr>`;
+
+const web = s => get('E2', s, r=>r.wl==='Web proxy mô phỏng');
+$('concl').innerHTML = [
+  `Với phân phối Zipf thuần, cây splay chỉ thắng AVL về số phép so sánh khi α > ${fmt(D.cross.splay)}. Lưu lượng web thật (α ≈ 0,64–0,83) nằm dưới ngưỡng này.`,
+  `Khi có tính cục bộ thời gian (kịch bản web proxy: 30% request lặp lại trong 64 request gần nhất), Splay chuẩn thắng AVL: ${fmt(web('splay').cmp)} so với ${fmt(web('avl').cmp)} so sánh/request. Lợi thế thực sự của splay đến từ tính cục bộ thời gian (working set), không chỉ từ độ lệch tần suất.`,
+  `HybridSplay (đề xuất) giữ gần như nguyên số so sánh của Splay ở α ≥ 1, cắt ${Math.round(redRot*100)}% số phép quay và chạy nhanh hơn ${fmt(speed,1)} lần. Ở α thấp, nó còn ít so sánh hơn Splay chuẩn, và chiều cao cây khi quét tuần tự giảm từ 10.000 xuống ${Math.round(get('E2','hybrid:1.5:0.05',r=>r.wl==='Quét tuần tự').height_end)}.`,
+  `Về thời gian trên CPython, AVL và đỏ-đen vẫn nhanh nhất trong khoảng α của web thật, vì mỗi phép quay tốn nhiều lệnh thông dịch. HybridSplay chỉ nhanh hơn AVL khi α > ${fmt(D.crossNs['hybrid:1.5:0.05'])}. Kết quả về thời gian cần kiểm chứng lại bằng C/C++.`
+].map(t=>`<li>${esc(t)}</li>`).join('');
+const M = D.meta;
+$('meta').textContent = `Thực nghiệm: n = ${M.N.toLocaleString('vi-VN')} khóa, ${M.M.toLocaleString('vi-VN')} request mỗi lần chạy, ${M.seeds.length} seed, CPython ${M.python}, chạy ngày ${M.date}. Dữ liệu tải là tổng hợp (Zipf và các mô hình dẫn xuất), chưa phải trace thật.`;
+}
+</script>
+</body>
+</html>
